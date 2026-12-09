@@ -1,0 +1,56 @@
+name: Windows validation - release candidate
+on:
+  workflow_dispatch:
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install imageio-ffmpeg==0.6.0 PySide6==6.8.3 mutagen==1.47.0 pyinstaller==6.12.0
+      - name: Run functional regression tests
+        run: |
+          python test_audio_engine.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test_waveform.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test_audio_tags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test_playlist.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test_preferences.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Acquire typography and icons
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://raw.githubusercontent.com/google/fonts/main/ofl/jost/Jost%5Bwght%5D.ttf' -OutFile Jost.ttf
+          Invoke-WebRequest 'https://raw.githubusercontent.com/google/fonts/main/ofl/jost/OFL.txt' -OutFile Jost-OFL.txt
+          New-Item -ItemType Directory -Force icons
+          foreach ($name in @('play','skip-back','skip-forward','shuffle','repeat','folder-open','list-music','volume-2','settings')) {
+            Invoke-WebRequest "https://raw.githubusercontent.com/lucide-icons/lucide/0.456.0/icons/$name.svg" -OutFile "icons/$name.svg"
+          }
+          Invoke-WebRequest 'https://raw.githubusercontent.com/lucide-icons/lucide/0.456.0/LICENSE' -OutFile icons/LICENSE
+      - run: python build_icon.py
+      - name: Build native portable executable
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed --collect-all imageio_ffmpeg --name AudioStudioPlayer --icon app_icon.ico --add-data "app_icon.svg;." --add-data "Jost.ttf;." --add-data "icons;icons" player.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item Jost-OFL.txt dist/AudioStudioPlayer/
+          Copy-Item icons/LICENSE dist/AudioStudioPlayer/Lucide-LICENSE.txt
+          pip show PySide6 mutagen pyinstaller | Out-File dist/AudioStudioPlayer/dependencies.txt
+      - name: Smoke test packaged application
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD/dist/AudioStudioPlayer/AudioStudioPlayer.exe" -ArgumentList "--screenshot" -WorkingDirectory "$PWD" -PassThru
+          if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Packaged application timeout" }
+          if ($p.ExitCode -ne 0 -or !(Test-Path player-preview.png)) { throw "Packaged screenshot failed" }
+      - name: Record dependency inventory
+        shell: pwsh
+        run: |
+          python -m pip freeze
+          python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-version'], check=True)"
+          python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-L'], check=True)"
