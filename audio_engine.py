@@ -66,6 +66,11 @@ class AudioEngine(QObject):
             self.pending_play=False
             self.player.play()
 
+    def pause(self):
+        self.start_serial+=1
+        self.pending_play=False
+        self.player.pause()
+
     def toggle(self):
         self.start_serial+=1
         if self.pending_play:
