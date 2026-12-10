@@ -10,12 +10,16 @@ import time
 import wave
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QUrl
+from PySide6.QtCore import QCoreApplication, QUrl, QTimer
+import faulthandler
+faulthandler.enable()
+faulthandler.dump_traceback_later(20, repeat=True)
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 
-app = QCoreApplication.instance() or QCoreApplication([])
+app = QApplication.instance() or QApplication([])
 # Do not leave an optional backend experiment hanging for an entire CI job.
 # A 2-second WAV should advance in well under 12 seconds on a healthy runner.
 TIMEOUT = 12.0
@@ -52,8 +56,11 @@ with tempfile.TemporaryDirectory() as folder:
         )
 
     try:
+        print('SET_SOURCE_A', flush=True)
         a.setSource(QUrl.fromLocalFile(str(paths[0])))
+        print('SET_SOURCE_B', flush=True)
         b.setSource(QUrl.fromLocalFile(str(paths[1])))
+        print('WAIT_MEDIA_LOAD', flush=True)
         ready = wait_until(
             lambda: all(
                 p.mediaStatus()
@@ -63,17 +70,20 @@ with tempfile.TemporaryDirectory() as folder:
             "media-load",
         )
         if failures or not ready:
-            print(f"PRELOAD_UNAVAILABLE backend failed to load media: {failures}", flush=True)
+            raise RuntimeError(f"PRELOAD_UNAVAILABLE backend failed to load media: {failures}")
         else:
             stamps = []
 
             def transition(status):
                 if status == QMediaPlayer.MediaStatus.EndOfMedia:
                     stamps.append(time.monotonic())
-                    b.play()
+                    print('END_OF_MEDIA: queue next playback', flush=True)
+                    QTimer.singleShot(0, b.play)
 
             a.mediaStatusChanged.connect(transition)
+            print('PLAY_A', flush=True)
             a.play()
+            print('WAIT_TRANSITION', flush=True)
             progressed = wait_until(
                 lambda: (bool(stamps) and b.position() > 0) or bool(failures),
                 "transition",
@@ -95,9 +105,14 @@ with tempfile.TemporaryDirectory() as folder:
                      "errors": failures},
                     flush=True,
                 )
+                raise RuntimeError('No verified preloaded transition')
     finally:
+        print('CLEANUP', flush=True)
         for player in (a, b):
             player.stop()
             player.setSource(QUrl())
         QCoreApplication.processEvents()
         QTest.qWait(100)
+        print('CLEANUP_DONE', flush=True)
+
+faulthandler.cancel_dump_traceback_later()
