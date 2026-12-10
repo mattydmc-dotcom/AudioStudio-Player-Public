@@ -46,6 +46,16 @@ with tempfile.TemporaryDirectory() as folder:
     assert engine.player.playbackState()==QMediaPlayer.PlaybackState.PausedState
     assert abs(engine.player.position()-paused_at)<100
     engine.stop()
+    broken=Path(folder)/"danneggiato.mp3"
+    broken.write_bytes(b"not an audio stream")
+    errors=[]
+    engine.player.errorOccurred.connect(lambda error,message: errors.append(error))
+    engine.open(broken, autoplay=True)
+    wait(lambda: bool(errors))
+    assert not engine.pending_play
+    engine.open(path, autoplay=True)
+    wait(lambda: engine.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState and engine.player.position()>100)
+    engine.stop()
     engine.player.setSource(__import__("PySide6.QtCore",fromlist=["QUrl"]).QUrl())
     app.processEvents()
 print("ENGINE_OK")
