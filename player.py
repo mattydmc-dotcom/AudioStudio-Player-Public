@@ -83,7 +83,7 @@ class Player(QWidget):
         self.engine.player.positionChanged.connect(self.update)
         self.engine.player.durationChanged.connect(self.update)
         self.engine.player.playbackStateChanged.connect(self.update)
-        self.engine.player.errorOccurred.connect(lambda *_: self.update())
+        self.engine.player.errorOccurred.connect(self.media_error)
         self.engine.output.volumeChanged.connect(self.update)
         self.icons={}
         self.wave=Waveform(self)
@@ -350,6 +350,13 @@ class Player(QWidget):
             self.current=index
             self.scroll=max(0,min(index,max(0,len(self.queue)-4)))
             self.open_path(self.queue[index],autoplay=autoplay)
+    def media_error(self,error,message):
+        if error==QMediaPlayer.Error.NoError: return
+        self.tag_serial+=1
+        self.wave.stop()
+        self.peaks=[]
+        self.update()
+        QMessageBox.warning(self, 'AudioStudio Player', 'Impossibile riprodurre il file audio. Il formato potrebbe non essere supportato oppure il file potrebbe essere danneggiato.\n\n'+str(message))
     def media_status(self,status):
         if status==QMediaPlayer.MediaStatus.EndOfMedia:
             self.next_track(automatic=True)
