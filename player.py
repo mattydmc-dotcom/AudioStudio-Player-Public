@@ -382,7 +382,7 @@ class Player(QWidget):
         key=event.key()
         if key in (Qt.Key.Key_Space,Qt.Key.Key_MediaTogglePlayPause): self.engine.toggle()
         elif key==Qt.Key.Key_MediaPlay: self.engine.player.play()
-        elif key==Qt.Key.Key_MediaPause: self.engine.stop() if self.engine.pending_play else self.engine.player.pause()
+        elif key==Qt.Key.Key_MediaPause: self.engine.pause()
         elif key==Qt.Key.Key_MediaStop: self.engine.stop()
         elif key==Qt.Key.Key_MediaNext: self.next_track()
         elif key==Qt.Key.Key_MediaPrevious: self.play_index(self.current-1)
