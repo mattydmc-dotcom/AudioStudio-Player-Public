@@ -21,6 +21,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_playlist.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test_preload.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_transitions.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_preferences.py
