@@ -15,6 +15,12 @@ class AudioEngine(QObject):
         self.start_advanced=False
         self.player.positionChanged.connect(self._position_changed)
         self.player.mediaStatusChanged.connect(self._media_ready)
+        self.player.errorOccurred.connect(self._media_error)
+
+    def _media_error(self, error, message):
+        if error != QMediaPlayer.Error.NoError:
+            self.start_serial+=1
+            self.pending_play=False
 
     def _position_changed(self,position):
         if position>0: self.start_advanced=True
