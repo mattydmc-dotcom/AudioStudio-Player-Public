@@ -1,5 +1,7 @@
 """Single-output PCM continuity feasibility probe, not production gapless."""
 import math
+import sys
+import hashlib
 import struct
 import time
 import faulthandler
@@ -11,14 +13,11 @@ from PySide6.QtTest import QTest
 faulthandler.enable()
 faulthandler.dump_traceback_later(20)
 app = QApplication([])
-device = QMediaDevices.defaultAudioOutput()
-assert not device.isNull(), "No audio output device: continuity not verified"
-fmt = device.preferredFormat()
-assert fmt.isValid(), "Invalid output format"
-rate, channels = fmt.sampleRate(), fmt.channelCount()
-# Use the device's preferred rate/channels and signed 16-bit PCM if supported.
+rate, channels = 48000, 2
+fmt = QAudioFormat()
+fmt.setSampleRate(rate)
+fmt.setChannelCount(channels)
 fmt.setSampleFormat(QAudioFormat.SampleFormat.Int16)
-assert device.isFormatSupported(fmt), "PCM format unsupported"
 frames = rate
 def track(offset):
     return b"".join(struct.pack("<h", int(4000 * math.sin(2 * math.pi * 440 * (offset+i)/rate))) * channels for i in range(frames))
@@ -28,6 +27,23 @@ assert len(pcm) == 2 * frames * channels * 2
 buffer = QBuffer()
 buffer.setData(QByteArray(pcm))
 assert buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+# Verify byte-exact consumption across the track boundary with uneven reads.
+chunks = []
+while not buffer.atEnd():
+    chunks.append(bytes(buffer.read(4093)))
+actual = b"".join(chunks)
+assert actual == pcm
+assert actual[:len(first)] == first and actual[len(first):] == second
+assert hashlib.sha256(actual).digest() == hashlib.sha256(pcm).digest()
+print("PCM_BUFFER_OK", len(actual), flush=True)
+assert buffer.seek(0)
+if "--device" not in sys.argv:
+    print("DEVICE_PLAYBACK_NOT_TESTED: run with --device on a Windows PC", flush=True)
+    faulthandler.cancel_dump_traceback_later()
+    sys.exit(0)
+device = QMediaDevices.defaultAudioOutput()
+assert not device.isNull(), "No audio output device: continuity not verified"
+assert device.isFormatSupported(fmt), "PCM format unsupported"
 sink = QAudioSink(device, fmt)
 sink.stateChanged.connect(lambda state: print("SINK_STATE", state, flush=True))
 print("PCM_START", rate, channels, len(pcm), flush=True)
