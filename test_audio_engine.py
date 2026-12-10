@@ -34,6 +34,17 @@ with tempfile.TemporaryDirectory() as folder:
     wait(lambda: engine.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState and engine.player.position()>5200)
     engine.toggle()
     wait(lambda: engine.player.playbackState()==QMediaPlayer.PlaybackState.PausedState)
+    engine.open(path, autoplay=True)
+    wait(lambda: engine.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState and engine.player.position()>100)
+    engine.pause()
+    wait(lambda: engine.player.playbackState()==QMediaPlayer.PlaybackState.PausedState)
+    paused_at=engine.player.position()
+    end=time.monotonic()+3
+    while time.monotonic()<end:
+        app.processEvents()
+        time.sleep(.01)
+    assert engine.player.playbackState()==QMediaPlayer.PlaybackState.PausedState
+    assert abs(engine.player.position()-paused_at)<100
     engine.stop()
     engine.player.setSource(__import__("PySide6.QtCore",fromlist=["QUrl"]).QUrl())
     app.processEvents()
