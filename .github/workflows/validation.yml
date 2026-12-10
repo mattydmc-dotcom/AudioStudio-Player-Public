@@ -48,6 +48,33 @@ jobs:
           $p = Start-Process -FilePath "$PWD/dist/AudioStudioPlayer/AudioStudioPlayer.exe" -ArgumentList "--screenshot" -WorkingDirectory "$PWD" -PassThru
           if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Packaged application timeout" }
           if ($p.ExitCode -ne 0 -or !(Test-Path player-preview.png)) { throw "Packaged screenshot failed" }
+      - name: Measure packaged startup and memory
+        shell: pwsh
+        run: |
+          $exe = "$PWD/dist/AudioStudioPlayer/AudioStudioPlayer.exe"
+          $results = @()
+          for ($i=1; $i -le 3; $i++) {
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $exe -WorkingDirectory "$PWD/dist/AudioStudioPlayer" -PassThru
+            try {
+              do {
+                Start-Sleep -Milliseconds 50
+                $p.Refresh()
+                if ($p.HasExited) { throw "Player exited before window appeared" }
+                if ($timer.ElapsedMilliseconds -gt 30000) { throw "Startup timeout" }
+              } until ($p.MainWindowHandle -ne 0)
+              $startup = $timer.ElapsedMilliseconds
+              Start-Sleep -Seconds 2
+              $p.Refresh()
+              $results += [pscustomobject]@{ Run=$i; WindowReadyMs=$startup; WorkingSetMiB=[math]::Round($p.WorkingSet64/1MB,2); PrivateMiB=[math]::Round($p.PrivateMemorySize64/1MB,2) }
+            } finally {
+              if (!$p.HasExited) {
+                if (!$p.CloseMainWindow() -or !$p.WaitForExit(5000)) { $p.Kill(); $p.WaitForExit() }
+              }
+            }
+          }
+          $results | Format-Table -AutoSize
+          $results | ConvertTo-Json
       - name: Record dependency inventory
         shell: pwsh
         run: |
