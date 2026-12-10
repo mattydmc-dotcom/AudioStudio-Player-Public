@@ -88,3 +88,26 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python -c "import subprocess, sys; subprocess.run([sys.executable, '-u', 'test_preload.py'], timeout=45, check=True)"
+      - name: Build standalone PCM hardware diagnostic
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --console --name AudioStudioPCMTest test_preload.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dir = "dist/AudioStudioPCMTest"
+          Set-Content -Path "$dir/Avvia-test.cmd" -Encoding ascii -Value @(
+            '@echo off',
+            'cd /d "%~dp0"',
+            'AudioStudioPCMTest.exe --device > risultato.txt 2>&1',
+            'type risultato.txt',
+            'pause'
+          )
+          Set-Content -Path "$dir/LEGGIMI.txt" -Encoding utf8 -Value "Diagnostica sperimentale separata dal player. Abbassare il volume, avviare Avvia-test.cmd e ascoltare il tono di due secondi. Segnalare eventuali interruzioni e inviare risultato.txt. Non modifica il player stabile."
+          & "$dir/AudioStudioPCMTest.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload standalone PCM diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: AudioStudio-PCM-Test-Windows
+          path: dist/AudioStudioPCMTest/
+          if-no-files-found: error
+          retention-days: 7
