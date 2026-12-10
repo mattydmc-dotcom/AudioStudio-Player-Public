@@ -21,8 +21,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_playlist.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python test_preload.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_transitions.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python test_preferences.py
@@ -85,3 +83,8 @@ jobs:
           python -m pip freeze
           python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-version'], check=True)"
           python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-L'], check=True)"
+      - name: Isolated experimental preload diagnostic
+        timeout-minutes: 2
+        if: ${{ !cancelled() }}
+        run: |
+          python -c "import subprocess, sys; subprocess.run([sys.executable, '-u', 'test_preload.py'], timeout=45, check=True)"
