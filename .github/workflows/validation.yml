@@ -1,6 +1,9 @@
-name: Windows validation - release candidate
+name: AudioStudio Player 1.0 Stable - Windows
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/validation.yml']
 jobs:
   portable:
     runs-on: windows-2022
@@ -83,3 +86,15 @@ jobs:
           python -m pip freeze
           python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-version'], check=True)"
           python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-L'], check=True)"
+      - name: Prepare portable 1.0 package
+        shell: pwsh
+        run: |
+          Copy-Item THIRD-PARTY-NOTICES.md dist/AudioStudioPlayer/
+          'AudioStudio Player 1.0 Stable - Windows portable' | Set-Content dist/AudioStudioPlayer/VERSION.txt
+          'Estrarre tutto lo ZIP e avviare AudioStudioPlayer.exe. Nessuna installazione richiesta.' | Set-Content dist/AudioStudioPlayer/LEGGIMI.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioStudioPlayer-1.0-Stable-Windows-Portable
+          path: dist/AudioStudioPlayer/
+          if-no-files-found: error
+          retention-days: 30
